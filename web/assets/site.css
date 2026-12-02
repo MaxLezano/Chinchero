@@ -51,6 +51,11 @@ a { color: inherit; }
 .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
 .icon-btn svg { width: 18px; height: 18px; }
 .lang-btn { font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+.menu-btn { display: none; }
+.menu-btn path { transition: transform .2s, opacity .2s; transform-origin: 12px 12px; }
+.nav.open .menu-btn .l1 { transform: translateY(5px) rotate(45deg); }
+.nav.open .menu-btn .l2 { opacity: 0; }
+.nav.open .menu-btn .l3 { transform: translateY(-5px) rotate(-45deg); }
 
 /* Navegación */
 .nav { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(14px); background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid transparent; transition: border-color .2s; }
@@ -256,7 +261,15 @@ footer a { color: var(--muted); display: inline-block; padding: 4px 0; }
   .hero .wrap, .dl { grid-template-columns: 1fr; }
   .features { grid-template-columns: 1fr 1fr; }
   .steps, .keys { grid-template-columns: 1fr 1fr; }
-  .nav-links { display: none; }
+  /* Menú hamburguesa: los enlaces pasan a un panel bajo la barra */
+  .nav .wrap { gap: 12px; }
+  .nav-actions { margin-left: auto; }
+  .menu-btn { display: grid; }
+  .nav-links { position: absolute; top: 100%; left: 0; right: 0; margin: 0; flex-direction: column; gap: 0; padding: 8px 16px 16px; background: var(--bg); border-bottom: 1px solid var(--border); box-shadow: 0 18px 30px -18px rgba(0,0,0,.35); visibility: hidden; opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .2s, visibility 0s .2s; max-height: calc(100vh - 68px); overflow-y: auto; }
+  .nav.open .nav-links { visibility: visible; opacity: 1; transform: none; transition: opacity .2s, transform .2s; }
+  .nav.open { border-bottom-color: var(--border); }
+  .nav-links a { font-size: 16px; color: var(--text); padding: 13px 4px; border-bottom: 1px solid var(--border); }
+  .nav-links a:last-child { border-bottom: 0; }
 }
 @media (max-width: 600px) {
   .features, .steps, .keys { grid-template-columns: 1fr; }
@@ -267,4 +280,13 @@ footer a { color: var(--muted); display: inline-block; padding: 4px 0; }
   .board { aspect-ratio: 1 / 1; }
   .board .list i { gap: 4px; }
   .board .list i::before { width: 9px; height: 9px; }
+  .final .note-big { padding: 42px 26px 32px; }
+}
+@media (max-width: 400px) {
+  /* Que el nombre no quede pegado a los cuatro botones de la barra */
+  .logo { gap: 8px; font-size: 17px; }
+  .logo img { width: 30px; height: 30px; }
+  .nav-actions { gap: 6px; }
+  .nav-actions .icon-btn, .nav-actions .btn { width: 38px; height: 38px; }
+  .nav-actions .btn { padding: 0; justify-content: center; }
 }

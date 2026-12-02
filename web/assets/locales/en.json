@@ -14,7 +14,8 @@
       "github": "GitHub",
       "otroIdioma": "ES",
       "otroIdiomaAria": "Ver en español",
-      "otroIdiomaCodigo": "es"
+      "otroIdiomaCodigo": "es",
+      "menu": "Menu"
     },
     "hero": {
       "gratisWindowsSinConexion": "📌 Free · Windows · Offline",

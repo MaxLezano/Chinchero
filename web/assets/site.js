@@ -23,6 +23,23 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 $("#langBtn").onclick = () => I18n.set(I18n.lang === "es" ? "en" : "es");
 
 $$("[data-repo]").forEach(a => a.href = REPO_URL);
+
+/* ---------- Menú hamburguesa (pantallas estrechas) ---------- */
+(function menu() {
+  const nav = $(".nav"), btn = $("#menuBtn"), links = $("#navLinks");
+  const set = open => {
+    nav.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", open);
+  };
+  btn.addEventListener("click", () => set(!nav.classList.contains("open")));
+  links.addEventListener("click", e => { if (e.target.closest("a")) set(false); });
+  document.addEventListener("click", e => { if (!nav.contains(e.target)) set(false); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && nav.classList.contains("open")) { set(false); btn.focus(); }
+  });
+  // Al pasar a escritorio el panel deja de existir: que no quede abierto
+  matchMedia("(min-width: 961px)").addEventListener("change", e => { if (e.matches) set(false); });
+})();
 addEventListener("scroll", () => $(".nav").classList.toggle("scrolled", scrollY > 10), { passive: true });
 
 /* ---------- Corcho procedural (mismo método que la app: gránulos en un canvas que se repite) ---------- */
