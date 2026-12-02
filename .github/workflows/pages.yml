@@ -25,6 +25,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Pages guarda cada archivo 10 min en caché por separado: un HTML nuevo con un CSS o JS viejo se ve roto.
+      # Cada referencia a CSS, JS y textos lleva ?v=<hash del contenido>, así un HTML nuevo siempre pide los nuevos.
+      - name: Versionar CSS, JS y textos
+        working-directory: web
+        run: |
+          h() { sha1sum "$1" | cut -c1-10; }
+          L=$(cat assets/locales/*.json | sha1sum | cut -c1-10)
+          sed -i "s|\".json\"|\".json?v=$L\"|" assets/i18n.js
+          grep -q "json?v=$L" assets/i18n.js || { echo "No se versionaron los textos en i18n.js"; exit 1; }
+          for f in $(grep -oE '(href|src)="assets/[^"?]+\.(css|js)"' index.html | sed -E 's/^[a-z]+="//; s/"$//' | sort -u); do
+            sed -i "s|\"$f\"|\"$f?v=$(h "$f")\"|g" index.html
+          done
+          grep -oE '(href|src)="assets/[^"]+\.(css|js)[^"]*"' index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
