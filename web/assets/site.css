@@ -52,10 +52,11 @@ a { color: inherit; }
 .icon-btn svg { width: 18px; height: 18px; }
 .lang-btn { font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
 .menu-btn { display: none; }
-.menu-btn path { transition: transform .2s, opacity .2s; transform-origin: 12px 12px; }
-.nav.open .menu-btn .l1 { transform: translateY(5px) rotate(45deg); }
-.nav.open .menu-btn .l2 { opacity: 0; }
-.nav.open .menu-btn .l3 { transform: translateY(-5px) rotate(-45deg); }
+.menu-btn .ico-close, .nav.open .menu-btn .ico-menu { display: none; }
+.nav.open .menu-btn .ico-close { display: block; }
+.nav.open .menu-btn { background: var(--bg-2); }
+/* El anillo de foco sigue la forma de los botones de la barra */
+.nav .icon-btn:focus-visible, .nav .btn:focus-visible { outline-offset: 2px; border-radius: 10px; }
 
 /* Navegación */
 .nav { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(14px); background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid transparent; transition: border-color .2s; }

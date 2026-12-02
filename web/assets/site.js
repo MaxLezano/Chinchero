@@ -191,9 +191,15 @@ async function fetchReleases() {
     const c = JSON.parse(sessionStorage.getItem(KEY));
     if (c && Date.now() - c.at < 10 * 60 * 1000) return c.data;
   } catch (e) {}
-  const res = await fetch(`https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/releases?per_page=30`, { headers: { Accept: "application/vnd.github+json" } });
+  const API = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/releases`, opts = { headers: { Accept: "application/vnd.github+json" } };
+  // La lista de GitHub a veces tarda en incluir una release recién publicada (/latest ya la tiene): se suman las dos
+  const [res, last] = await Promise.all([fetch(API + "?per_page=30", opts), fetch(API + "/latest", opts).catch(() => null)]);
   if (!res.ok) throw new Error(res.status);
   const data = (await res.json()).filter(r => !r.draft);
+  if (last?.ok) {
+    const r = await last.json().catch(() => null);
+    if (r?.tag_name && !r.draft && !data.some(x => x.id === r.id)) data.unshift(r);
+  }
   try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
   return data;
 }
