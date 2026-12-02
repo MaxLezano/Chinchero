@@ -51,9 +51,12 @@ a { color: inherit; }
 .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
 .icon-btn svg { width: 18px; height: 18px; }
 .lang-btn { font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
-.menu-btn { display: none; }
-.menu-btn .ico-close, .nav.open .menu-btn .ico-menu { display: none; }
-.nav.open .menu-btn .ico-close { display: block; }
+.menu-btn { display: none; -webkit-tap-highlight-color: transparent; }
+/* Las tres rayas giran y se desvanecen mientras entra la X: los dos íconos van en la misma celda */
+.menu-btn svg { grid-area: 1 / 1; transition: transform .3s cubic-bezier(.4,1.4,.5,1), opacity .2s; }
+.menu-btn .ico-close { opacity: 0; transform: rotate(-90deg) scale(.6); }
+.nav.open .menu-btn .ico-menu { opacity: 0; transform: rotate(90deg) scale(.6); }
+.nav.open .menu-btn .ico-close { opacity: 1; transform: none; }
 .nav.open .menu-btn { background: var(--bg-2); }
 /* El anillo de foco sigue la forma de los botones de la barra */
 .nav .icon-btn:focus-visible, .nav .btn:focus-visible { outline-offset: 2px; border-radius: 10px; }
