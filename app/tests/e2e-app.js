@@ -152,6 +152,19 @@ delete process.env.ELECTRON_RUN_AS_NODE;
   ok("la imagen persistente carga", await page.evaluate(() => { const i = document.querySelector(".t-photo img"); return i && i.complete && i.naturalWidth === 120; }));
   await page.screenshot({ path: `${SHOTS}/a1-editor.png` });
 
+  // 3a) Copiar la foto deja en el portapapeles de Windows la imagen (y no el código de Chinchero), para pegarla en otras apps
+  const clipFmt = () => ps("Add-Type -A System.Windows.Forms; '' + [Windows.Forms.Clipboard]::ContainsImage() + ' ' + [Windows.Forms.Clipboard]::ContainsText()").stdout.trim();
+  await page.bringToFront();
+  const fotoBox = await page.evaluate(() => { const r = document.querySelector(".t-photo").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.click(fotoBox.x, fotoBox.y); await sleep(200);
+  await page.keyboard.down("Control"); await page.keyboard.press("c"); await page.keyboard.up("Control");
+  await sleep(800);
+  ok("copiar una foto deja solo la imagen en el portapapeles", clipFmt() === "True False", clipFmt());
+  await page.evaluate(() => Store.desktop("copyPng", new Uint8Array(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==").split("").map(c => c.charCodeAt(0)))));
+  await sleep(300);
+  ok("copiar el tablero como imagen llega al portapapeles", clipFmt().startsWith("True"), clipFmt());
+  await page.keyboard.press("Escape");
+
   // 3b) Exportar la hoja entera en alta resolución, aunque no entre en pantalla
   for (let i = 0; i < 6; i++) await page.click("#zoomOut");
   for (const [x, y, t] of [[260, 200, "Arriba a la izquierda"], [1000, 560, "Abajo a la derecha"]]) {

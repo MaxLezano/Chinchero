@@ -1424,9 +1424,11 @@
     remember(cut);
     e.preventDefault();
     const one = selection.length === 1 && byId(selection[0]), code = CLIP + JSON.stringify(internalClip);
-    // Una sola foto: al portapapeles va la imagen, para pegarla en otras apps (si no se puede leer, el código como siempre)
-    if (one?.type === "photo" && /^chinchero-media:\/\/media\//.test(one.src || "") && window.chinchero?.copyMedia) window.chinchero.copyMedia(one.src, code);
-    else e.clipboardData.setData("text/plain", code);
+    e.clipboardData.setData("text/plain", code);
+    // Una sola foto: después del evento (que ya dejó el código) la imagen lo reemplaza, para pegarla en otras apps;
+    // si no se puede leer, queda el código. En este tablero se sigue pegando el elemento desde internalClip
+    if (one?.type === "photo" && /^chinchero-media:\/\/media\//.test(one.src || "") && window.chinchero?.copyMedia)
+      setTimeout(() => window.chinchero.copyMedia(one.src).catch(() => {}));
     if (cut) deleteSel(true);
   }
   document.addEventListener("copy", e => onCopy(e, false));

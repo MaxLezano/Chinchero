@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog, clipboard, nativeImage, nativeTheme, session } = require("electron");
+const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog, clipboard, ClipboardItem, nativeImage, nativeTheme, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -114,7 +114,7 @@ app.whenReady().then(async () => {
   try { store.autoBackup(); } catch (e) { console.error("Copia automática:", e); } // i18n-ok: registro, no se ve
   // Las imágenes y archivos que ya no usa nada (ni un tablero, ni la papelera, ni las copias automáticas, ni el portapapeles)
   // se borran al abrir: todavía no hay ninguna ventana con un «deshacer» que pudiera devolverlos
-  try { store.cleanMedia(); } catch (e) { console.error("Limpieza de media:", e); } // i18n-ok: registro, no se ve
+  try { store.cleanMedia(await clipText()); } catch (e) { console.error("Limpieza de media:", e); } // i18n-ok: registro, no se ve
   createWindow();
   started = true;
   updater.init(() => win);
@@ -130,6 +130,8 @@ app.on("window-all-closed", () => { if (started) app.quit(); });
 const fromApp = e => !!win && e.sender === win.webContents && !!e.senderFrame?.url.startsWith(RENDERER_URL);
 const MAX_BYTES = 1024 ** 3; // 1 GB: lo más grande que se acepta importar o exportar de una vez
 const none = () => true;
+// Texto del portapapeles (en Electron 45 la lectura es asíncrona); si no se puede leer, vacío
+const clipText = () => clipboard.readText().then(String, () => "");
 const is = {
   id: v => typeof v === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(v),
   str: (v, max = 500) => typeof v === "string" && v.length <= max,
@@ -175,8 +177,8 @@ handle("media:importPath", is.file, (e, p) => store.importPath(p));
 handle("media:importBuffer", (buf, ext) => is.bytes(buf) && is.str(ext, 20), (e, buf, ext) => store.importBuffer(buf, ext));
 handle("app:firstRunDone", none, () => store.config.set({ firstRunDone: true }));
 handle("data:stats", none, () => store.dirStats());
-handle("data:unused", none, () => { const { count, bytes } = store.unusedMedia(); return { count, bytes }; });
-handle("data:clean", none, () => store.cleanMedia());
+handle("data:unused", none, async () => { const { count, bytes } = store.unusedMedia(await clipText()); return { count, bytes }; });
+handle("data:clean", none, async () => store.cleanMedia(await clipText()));
 handle("data:open", none, () => shell.openPath(store.dataDir()));
 
 handle("data:choose", mode => mode === "new" || mode === "existing", async (e, mode) => {
@@ -277,19 +279,21 @@ handle("export:png", (png, name) => is.bytes(png) && is.str(name), async (e, png
   fs.writeFileSync(file, Buffer.from(png));
   return file;
 });
-handle("copy:png", is.bytes, (e, png) => {
-  clipboard.writeImage(nativeImage.createFromBuffer(Buffer.from(png)));
+handle("copy:png", is.bytes, async (e, png) => {
+  await clipboard.write([new ClipboardItem({ "image/png": new Blob([Buffer.from(png)], { type: "image/png" }) })]);
   return true;
 });
 
-// Copiar una foto del tablero: va la imagen, para pegarla en otras apps. nativeImage lee PNG, JPEG y BMP;
-// con otro formato (GIF, WebP…) se copia el texto de respaldo, que Chinchero sabe pegar como elemento
-handle("copy:media", (url, fallback) => is.str(url) && url.startsWith("chinchero-media://media/") && is.str(fallback, MAX_BYTES), (e, url, fallback) => {
+// Copiar una foto del tablero: va solo la imagen, para que otras apps peguen la imagen y no el código de Chinchero
+// (algunas prefieren el texto si lo hay). En el mismo tablero se pega el elemento desde la copia interna del editor.
+// nativeImage lee PNG, JPEG y BMP y se pasa a PNG; con otro formato (GIF, WebP…) queda el código que el renderer
+// ya puso en el evento «copy»
+handle("copy:media", url => is.str(url) && url.startsWith("chinchero-media://media/"), async (e, url) => {
   const file = store.mediaFile(url);
   const img = file && fs.existsSync(file) ? nativeImage.createFromPath(file) : null;
-  if (img && !img.isEmpty()) clipboard.writeImage(img);
-  else clipboard.writeText(fallback);
-  return !!img && !img.isEmpty();
+  if (!img || img.isEmpty()) return false;
+  await clipboard.write([new ClipboardItem({ "image/png": new Blob([img.toPNG()], { type: "image/png" }) })]);
+  return true;
 });
 
 // PDF: una página por hoja, del tamaño de su contenido. Se arma una página oculta con las imágenes y se imprime

@@ -8,7 +8,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { app, nativeImage, clipboard } = require("electron");
+const { app, nativeImage } = require("electron");
 const { zipSync, unzipSync } = require("fflate");
 const { t } = require("./i18n");
 
@@ -160,12 +160,13 @@ function dirStats() {
 /* ---------- Liberar espacio ----------
    Un archivo de media/ está en uso si su URL aparece en library.json (stickers, papelera), en algún tablero
    (también los de la papelera, que conservan su archivo), en alguna copia de backups/ (restaurarla no debe dejar fotos rotas)
-   o en el portapapeles (un elemento copiado con Ctrl+C se pega con su imagen). */
+   o en el portapapeles (un elemento copiado con Ctrl+C se pega con su imagen). El texto del portapapeles lo lee main.js
+   (en Electron 45 la lectura es asíncrona) y llega como argumento. */
 const USED_URL = /chinchero-media:\/\/media\/([a-zA-Z0-9][a-zA-Z0-9_.-]*)/g;
-function usedMedia() {
+function usedMedia(clipText = "") {
   const used = new Set(), scan = buf => { for (const m of buf.toString("utf8").matchAll(USED_URL)) used.add(m[1]); };
   for (const buf of Object.values(dataFiles({ onlyJSON: true }))) scan(buf);
-  try { scan(Buffer.from(clipboard.readText())); } catch {}
+  scan(Buffer.from(String(clipText)));
   let zips = [];
   try { zips = fs.readdirSync(paths.backups()).filter(n => n.endsWith(".zip")); } catch {}
   for (const n of zips) {
@@ -178,8 +179,8 @@ function usedMedia() {
 }
 
 // Archivos de media/ (y miniaturas en media/thumbs/) que nada usa, con su tamaño
-function unusedMedia() {
-  const used = usedMedia(), stem = n => n.replace(/\.\w+$/, ""), list = [];
+function unusedMedia(clipText) {
+  const used = usedMedia(clipText), stem = n => n.replace(/\.\w+$/, ""), list = [];
   const ls = dir => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile() && !e.name.endsWith(".tmp")); } catch { return []; } };
   const media = ls(paths.media()).map(e => e.name);
   for (const n of media) if (!used.has(n)) list.push(path.join(paths.media(), n));
@@ -191,8 +192,8 @@ function unusedMedia() {
 }
 
 // Se vuelve a calcular al borrar (no se confía en una lista vieja): por si se añadió algo entre medio
-function cleanMedia() {
-  const { files } = unusedMedia();
+function cleanMedia(clipText) {
+  const { files } = unusedMedia(clipText);
   let count = 0, bytes = 0;
   for (const f of files) {
     try { fs.rmSync(f.file); bytes += f.bytes; if (!f.thumb) count++; } catch {}
