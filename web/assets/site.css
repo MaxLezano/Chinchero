@@ -89,7 +89,8 @@ a { color: inherit; }
 .hero-meta span::before { content: "✓ "; color: #2f9e44; font-weight: 700; }
 
 /* Tablero animado */
-.board { position: relative; aspect-ratio: 4 / 3; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.25), inset 0 0 0 10px #c49a6c, inset 0 0 0 12px #a87a4a; background-color: #a8703f; background-size: 384px 384px; }
+.board { position: relative; aspect-ratio: 4 / 3; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.25), inset 0 0 0 10px #c49a6c, inset 0 0 0 12px #a87a4a; background-color: #a8703f; background-image: url("corcho.jpg"); background-size: 384px 384px; }
+/* El corcho es una imagen ya hecha (antes se dibujaba con un canvas al cargar la página, con el mismo resultado) */
 .board .el { position: absolute; opacity: 0; transform: translateY(-14px) scale(.9) rotate(var(--r, 0deg)); transition: opacity .45s, transform .55s cubic-bezier(.2,1.4,.4,1); }
 .board .el.in { opacity: 1; transform: translateY(0) scale(1) rotate(var(--r, 0deg)); }
 .board .note { padding: 9% 7% 6%; font: 600 clamp(14px, 1.7vw, 22px)/1.1 var(--hand); color: #2b2a27; box-shadow: 0 12px 18px -10px rgba(0,0,0,.55); aspect-ratio: 1 / .92; }

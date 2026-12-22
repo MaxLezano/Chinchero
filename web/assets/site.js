@@ -42,31 +42,6 @@ $$("[data-repo]").forEach(a => a.href = REPO_URL);
 })();
 addEventListener("scroll", () => $(".nav").classList.toggle("scrolled", scrollY > 10), { passive: true });
 
-/* ---------- Corcho procedural (mismo método que la app: gránulos en un canvas que se repite) ---------- */
-function corkTexture() {
-  const S = 768, c = document.createElement("canvas");
-  c.width = c.height = S;
-  const g = c.getContext("2d");
-  const tones = [["#7a4520", .06], ["#96592a", .13], ["#b5763f", .24], ["#cf955a", .25], ["#e2b07a", .20], ["#f2cc9c", .12]];
-  g.fillStyle = "#a8703f"; g.fillRect(0, 0, S, S);
-  let seed = 20261024;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const pick = () => { let r = rnd(); for (const [col, w] of tones) if ((r -= w) <= 0) return col; return tones[0][0]; };
-  for (let i = 0; i < 16000; i++) {
-    const x = rnd() * S, y = rnd() * S, r = 1.5 + rnd() * rnd() * 7, n = 5 + Math.floor(rnd() * 3), a0 = rnd() * 6.28;
-    const pts = Array.from({ length: n }, (_, k) => { const a = a0 + k / n * 6.28 + (rnd() - .5) * .6, rr = r * (.6 + rnd() * .55); return [Math.cos(a) * rr, Math.sin(a) * rr]; });
-    g.fillStyle = pick();
-    for (const dx of [0, -S, S]) for (const dy of [0, -S, S]) {
-      if (x + dx < -r || x + dx > S + r || y + dy < -r || y + dy > S + r) continue;
-      g.beginPath();
-      pts.forEach(([px, py], k) => k ? g.lineTo(x + dx + px, y + dy + py) : g.moveTo(x + dx + px, y + dy + py));
-      g.fill();
-    }
-  }
-  return c.toDataURL("image/jpeg", .85);
-}
-$("#heroBoard").style.backgroundImage = `url(${corkTexture()})`;
-
 /* ---------- Tablero animado del hero ---------- */
 (function heroBoard() {
   const board = $("#heroBoard"), cur = $(".cursor", board);
