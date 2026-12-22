@@ -3,7 +3,7 @@
 //   boards/<id>.json    contenido de cada tablero (hojas, elementos, hilos)
 //   media/<hash>.<ext>  imágenes y archivos copiados al tablero (la app no depende de los originales)
 //   media/thumbs/       miniaturas de las imágenes grandes para el lienzo (se pueden borrar: se regeneran)
-//   backups/auto-*.zip  copias automáticas al abrir la app (solo los JSON, las 5 últimas)
+//   backups/auto-*.zip  copias automáticas al abrir la app (solo los JSON, las 5 últimas; ver startupMaintenance)
 // Un tablero suelto se comparte como .chinchero (zip con tablero.json y sus imágenes)
 const fs = require("fs");
 const path = require("path");
@@ -100,6 +100,7 @@ function storeBuffer(buf, ext) {
   const cleanExt = ("." + String(ext || "").replace(/^\./, "")).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 6) || ".bin";
   const name = crypto.createHash("sha1").update(buf).digest("hex").slice(0, 20) + cleanExt;
   const dest = path.join(paths.media(), name);
+  seen.add(name);
   if (!fs.existsSync(dest)) {
     fs.mkdirSync(paths.media(), { recursive: true });
     fs.writeFileSync(dest, buf);
@@ -163,24 +164,32 @@ function dirStats() {
    o en el portapapeles (un elemento copiado con Ctrl+C se pega con su imagen). El texto del portapapeles lo lee main.js
    (en Electron 45 la lectura es asíncrona) y llega como argumento. */
 const USED_URL = /chinchero-media:\/\/media\/([a-zA-Z0-9][a-zA-Z0-9_.-]*)/g;
-function usedMedia(clipText = "") {
-  const used = new Set(), scan = buf => { for (const m of buf.toString("utf8").matchAll(USED_URL)) used.add(m[1]); };
-  for (const buf of Object.values(dataFiles({ onlyJSON: true }))) scan(buf);
-  scan(Buffer.from(String(clipText)));
-  let zips = [];
-  try { zips = fs.readdirSync(paths.backups()).filter(n => n.endsWith(".zip")); } catch {}
-  for (const n of zips) {
+const scanMedia = (text, into) => { for (const m of String(text).matchAll(USED_URL)) into.add(m[1]); return into; };
+
+// Lo que esta sesión ya leyó (biblioteca y tableros abiertos) o importó: la limpieza al abrir corre después de mostrar
+// la ventana y no debe borrar algo que un «deshacer» del editor pueda devolver
+const seen = new Set();
+
+// Copias de backups/ (bytes): `pre` permite pasarlas ya leídas
+const backupZips = () => { try { return fs.readdirSync(paths.backups()).filter(n => n.endsWith(".zip")).map(n => path.join(paths.backups(), n)); } catch { return []; } };
+
+// pre (opcional): { files, backups, keep } ya leídos por startupMaintenance
+function usedMedia(clipText = "", pre = {}) {
+  const used = new Set(pre.keep || []);
+  for (const buf of Object.values(pre.files || dataFiles({ onlyJSON: true }))) scanMedia(buf.toString("utf8"), used);
+  scanMedia(clipText, used);
+  for (const buf of pre.backups || backupZips().map(f => { try { return fs.readFileSync(f); } catch { return null; } })) {
     try {
-      const files = unzipSync(new Uint8Array(fs.readFileSync(path.join(paths.backups(), n))), { filter: f => f.name.endsWith(".json") });
-      for (const data of Object.values(files)) scan(Buffer.from(data));
+      const files = unzipSync(new Uint8Array(buf), { filter: f => f.name.endsWith(".json") });
+      for (const data of Object.values(files)) scanMedia(Buffer.from(data).toString("utf8"), used);
     } catch {}
   }
   return used;
 }
 
 // Archivos de media/ (y miniaturas en media/thumbs/) que nada usa, con su tamaño
-function unusedMedia(clipText) {
-  const used = usedMedia(clipText), stem = n => n.replace(/\.\w+$/, ""), list = [];
+function unusedMedia(clipText, pre) {
+  const used = usedMedia(clipText, pre), stem = n => n.replace(/\.\w+$/, ""), list = [];
   const ls = dir => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile() && !e.name.endsWith(".tmp")); } catch { return []; } };
   const media = ls(paths.media()).map(e => e.name);
   for (const n of media) if (!used.has(n)) list.push(path.join(paths.media(), n));
@@ -192,8 +201,8 @@ function unusedMedia(clipText) {
 }
 
 // Se vuelve a calcular al borrar (no se confía en una lista vieja): por si se añadió algo entre medio
-function cleanMedia(clipText) {
-  const { files } = unusedMedia(clipText);
+function cleanMedia(clipText, pre) {
+  const { files } = unusedMedia(clipText, pre);
   let count = 0, bytes = 0;
   for (const f of files) {
     try { fs.rmSync(f.file); bytes += f.bytes; if (!f.thumb) count++; } catch {}
@@ -204,19 +213,38 @@ function cleanMedia(clipText) {
 
 /* ---------- Copias de seguridad (.zip) ---------- */
 
-// Archivos de la carpeta de datos como { "ruta/relativa": bytes }. Sin backups/, miniaturas ni temporales.
-function dataFiles({ onlyJSON = false } = {}) {
-  const root = dataDir(), files = {};
+// Rutas relativas de los archivos de la carpeta de datos. Sin backups/, miniaturas ni temporales.
+function dataPaths({ onlyJSON = false } = {}) {
+  const root = dataDir(), list = [];
   const walk = rel => {
     let entries = [];
     try { entries = fs.readdirSync(path.join(root, rel), { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) { if (r !== "backups" && r !== "media/thumbs" && !(onlyJSON && r === "media")) walk(r); }
-      else if (!e.name.endsWith(".tmp") && !e.name.includes(".corrupto-") && (!onlyJSON || e.name.endsWith(".json"))) files[r] = fs.readFileSync(path.join(root, r));
+      else if (!e.name.endsWith(".tmp") && !e.name.includes(".corrupto-") && (!onlyJSON || e.name.endsWith(".json"))) list.push(r);
     }
   };
   walk("");
+  return list;
+}
+
+// Archivos de la carpeta de datos como { "ruta/relativa": bytes }
+function dataFiles(opts) {
+  const root = dataDir(), files = {};
+  for (const r of dataPaths(opts)) files[r] = fs.readFileSync(path.join(root, r));
+  return files;
+}
+
+// Lo mismo sin bloquear el proceso principal mientras se lee el disco (lo que no se puede leer se salta)
+async function readAll(list) {
+  const bufs = await Promise.all(list.map(f => fs.promises.readFile(f).catch(() => null)));
+  return bufs.filter(Boolean);
+}
+async function dataFilesAsync(opts) {
+  const root = dataDir(), rels = dataPaths(opts), files = {};
+  const bufs = await Promise.all(rels.map(r => fs.promises.readFile(path.join(root, r)).catch(() => null)));
+  rels.forEach((r, i) => { if (bufs[i]) files[r] = bufs[i]; });
   return files;
 }
 
@@ -235,8 +263,7 @@ function backupTo(file) {
 // Copia automática al abrir: solo los JSON (las imágenes no cambian nunca, se guardan por contenido).
 // No se copia si algún JSON está dañado ni si nada cambió desde la última.
 const AUTO_KEEP = 5;
-function autoBackup() {
-  const files = dataFiles({ onlyJSON: true });
+function autoBackup(files = dataFiles({ onlyJSON: true })) {
   if (!files["library.json"]) return null;
   for (const buf of Object.values(files)) { try { JSON.parse(buf.toString("utf8")); } catch { return null; } }
   const hash = crypto.createHash("sha1");
@@ -247,9 +274,21 @@ function autoBackup() {
   const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
   fs.mkdirSync(paths.backups(), { recursive: true });
   const file = path.join(paths.backups(), `auto-${stamp}-${sum}.zip`);
-  fs.writeFileSync(file, zipFiles(files));
+  // A un temporal y luego se renombra: si la app se cierra a mitad, no queda una copia a medias
+  fs.writeFileSync(file + ".tmp", zipFiles(files));
+  fs.renameSync(file + ".tmp", file);
   for (const old of [file, ...list].slice(AUTO_KEEP)) fs.rmSync(old, { force: true });
   return file;
+}
+
+// Mantenimiento al abrir la app: copia automática y luego limpieza de imágenes y archivos que nada usa.
+// Corre con la ventana ya visible: los JSON y las copias se leen una sola vez y sin bloquear el proceso principal
+// (en un equipo cargado, leerlos al arrancar retrasaba la ventana). Lo que la sesión ya abrió se conserva (seen).
+async function startupMaintenance(getClipText) {
+  const files = await dataFilesAsync({ onlyJSON: true });
+  try { autoBackup(files); } catch (e) { console.error("Copia automática:", e); } // i18n-ok: registro, no se ve
+  const backups = await readAll(backupZips());
+  return cleanMedia(await getClipText(), { files, backups, keep: seen });
 }
 
 // Copias automáticas, de la más nueva a la más vieja
@@ -353,6 +392,7 @@ function takeRecovered() { return recovered.splice(0); }
 function readOrRecover(file, rel, label) {
   let text;
   try { text = fs.readFileSync(file, "utf8"); } catch { return null; }
+  scanMedia(text, seen);
   try { return JSON.parse(text); } catch {}
   const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
   try { fs.renameSync(file, `${file}.corrupto-${stamp}`); } catch {}
@@ -361,6 +401,7 @@ function readOrRecover(file, rel, label) {
       const entry = unzipSync(new Uint8Array(fs.readFileSync(zip)), { filter: f => f.name === rel })[rel];
       if (!entry) continue;
       const data = JSON.parse(Buffer.from(entry).toString("utf8"));
+      scanMedia(JSON.stringify(data), seen);
       writeJSON(file, data);
       const when = fs.statSync(zip).mtime;
       recovered.push({ ok: true, label, when: when.getTime() });
@@ -373,6 +414,6 @@ function readOrRecover(file, rel, label) {
 
 module.exports = {
   config, dataDir, rememberDataDir, getLibrary, saveLibrary, loadBoard, saveBoard, deleteBoard,
-  importPath, importBuffer, mediaFile, thumbFile, dirStats, unusedMedia, cleanMedia, backupTo, autoBackup, restoreFrom, takeRecovered,
+  importPath, importBuffer, mediaFile, thumbFile, dirStats, unusedMedia, cleanMedia, backupTo, autoBackup, startupMaintenance, restoreFrom, takeRecovered,
   exportBoard, importBoardFile,
 };

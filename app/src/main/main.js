@@ -23,7 +23,8 @@ i18n.set(store.config.get().lang);
 
 // Imágenes y archivos guardados en la carpeta de datos se sirven con un esquema propio (nunca file:// arbitrario)
 protocol.registerSchemesAsPrivileged([
-  { scheme: "chinchero", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // codeCache: V8 guarda los scripts ya compilados y no vuelve a compilarlos en cada pantalla ni en cada arranque
+  { scheme: "chinchero", privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
   { scheme: "chinchero-media", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
@@ -89,7 +90,7 @@ function createWindow() {
   win.loadURL(screen(cfg.firstRunDone ? "01-tableros.html" : "00-bienvenida.html"));
 }
 
-app.whenReady().then(async () => {
+app.whenReady().then(() => {
   store.rememberDataDir();
   // La app no usa cámara, micrófono, notificaciones ni nada que pida permiso: se niega todo
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(false));
@@ -111,12 +112,13 @@ app.whenReady().then(async () => {
       ? net.fetch(pathToFileURL(file).toString())
       : new Response("Not found", { status: 404 }); // i18n-ok: respuesta HTTP
   });
-  try { store.autoBackup(); } catch (e) { console.error("Copia automática:", e); } // i18n-ok: registro, no se ve
-  // Las imágenes y archivos que ya no usa nada (ni un tablero, ni la papelera, ni las copias automáticas, ni el portapapeles)
-  // se borran al abrir: todavía no hay ninguna ventana con un «deshacer» que pudiera devolverlos
-  try { store.cleanMedia(await clipText()); } catch (e) { console.error("Limpieza de media:", e); } // i18n-ok: registro, no se ve
   createWindow();
   started = true;
+  // Copia automática y limpieza de las imágenes y archivos que ya no usa nada (ni un tablero, ni la papelera, ni las copias,
+  // ni el portapapeles), cuando ya se ve la primera pantalla: así no retrasan el arranque (ver store.startupMaintenance)
+  win.webContents.once("did-finish-load", () => {
+    store.startupMaintenance(clipText).catch(e => console.error("Mantenimiento al abrir:", e)); // i18n-ok: registro, no se ve
+  });
   updater.init(() => win);
 });
 

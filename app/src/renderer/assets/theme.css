@@ -94,14 +94,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background-size: calc(32px * var(--bz, 1)) calc(32px * var(--bz, 1));
 }
 
-/* Corcho: textura procedural generada por código en theme.js (gránulos irregulares en un canvas que se repite
-   sin costuras), expuesta como --cork-tex. No usa archivos de imagen. Escala con el zoom vía --bz. */
+/* Corcho: gránulos irregulares en un mosaico de 1024 px (a 2x para pantallas HiDPI) que se repite sin costuras.
+   Antes se dibujaba con un canvas en cada pantalla (medio segundo o más al abrir y al navegar); como la semilla
+   era fija, ahora es la misma imagen ya hecha. Escala con el zoom vía --bz. */
 .surface-cork {
   background-color: #a8703f;
-  background-image: var(--cork-tex, none);
+  background-image: url("img/corcho-claro.jpg");
   background-size: calc(512px * var(--bz, 1)) calc(512px * var(--bz, 1));
 }
-:root[data-theme="dark"] .surface-cork { background-color: #4a2e16; }
+:root[data-theme="dark"] .surface-cork { background-color: #4a2e16; background-image: url("img/corcho-oscuro.jpg"); }
 .surface-plain { background-color: var(--board-bg); }
 
 /* Botones comunes */

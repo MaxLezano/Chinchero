@@ -4,11 +4,6 @@ let view = params.get("view"), groupId = params.get("group");
 if (groupId && !Store.group(groupId)) groupId = null;
 if (!groupId && !view) view = "recent";
 
-// Al abrir la app, vuelve al último tablero (una vez por sesión, si está activado en Ajustes)
-if (!location.search && !sessionStorage.getItem("started")) {
-  sessionStorage.setItem("started", "1");
-  const last = getPref("lastBoardId");
-  if (getPref("lastboard") !== "0" && last && Store.board(last)) location.replace("02-tablero.html?board=" + last);
-}
+// (la vuelta al último tablero al abrir la app está en tableros-inicio.js, en el <head>)
 sessionStorage.setItem("started", "1");
 document.getElementById("sidebar").dataset.active = view || "group:" + groupId;
